@@ -79,7 +79,7 @@ h2{font-size:20px;margin:24px 0 10px}
 <div class="shade" id="shade"></div>
 <aside class="panel" id="panel" aria-label="Cart"></aside>
 <script>
-const R=[
+const BASE_R=[
 {id:1,n:"Kolkata Biryani House",c:"Biryani",e:"🍛",bg:"#f4a261",r:4.5,t:30,pr:"₹300 for two",off:"20% OFF up to ₹100",v:0,m:[["Chicken Biryani",260,0],["Mutton Biryani",340,0],["Veg Biryani",190,1],["Chicken Chaap",180,0],["Raita",40,1]]},
 {id:2,n:"Pizza Piazza",c:"Pizza",e:"🍕",bg:"#e76f51",r:4.2,t:35,pr:"₹500 for two",off:"Flat ₹125 OFF",v:0,m:[["Margherita",249,1],["Farmhouse",349,1],["Pepperoni",399,0],["Garlic Bread",129,1],["Choco Lava Cake",99,1]]},
 {id:3,n:"Burger Barn",c:"Burger",e:"🍔",bg:"#e9c46a",r:4.0,t:25,pr:"₹350 for two",off:"",v:0,m:[["Classic Chicken Burger",159,0],["Aloo Tikki Burger",99,1],["Cheese Fries",119,1],["Chocolate Shake",149,1]]},
@@ -89,12 +89,14 @@ const R=[
 {id:7,n:"Sweet Tooth Dessert Bar",c:"Desserts",e:"🍰",bg:"#f28482",r:4.1,t:25,pr:"₹250 for two",off:"Buy 1 Get 1",v:1,m:[["Rasmalai",90,1],["Brownie with Ice Cream",140,1],["Red Velvet Slice",120,1],["Rosogolla (4)",80,1]]},
 {id:8,n:"Roll Express",c:"Rolls",e:"🌯",bg:"#b5838d",r:3.9,t:20,pr:"₹200 for two",off:"",v:0,m:[["Egg Chicken Roll",110,0],["Paneer Kathi Roll",120,1],["Double Egg Roll",80,0],["Mutton Roll",150,0]]}
 ];
-const C=[["All","🍽️"],["Biryani","🍛"],["Pizza","🍕"],["Burger","🍔"],["Chinese","🥡"],["Bengali","🐟"],["Healthy","🥗"],["Desserts","🍰"],["Rolls","🌯"]];
-const UPI="9635414540@ybl";
+const BASE_C=[["All","🍽️"],["Biryani","🍛"],["Pizza","🍕"],["Burger","🍔"],["Chinese","🥡"],["Bengali","🐟"],["Healthy","🥗"],["Desserts","🍰"],["Rolls","🌯"]];
+let UPI="9635414540@ybl";
 const PM=[["cod","💵 Cash on delivery"],["phonepe","📱 PhonePe"],["gpay","📱 Google Pay"],["paytm","📱 Paytm"]];
+let C=JSON.parse(JSON.stringify(BASE_C));
 const S={pay:"cod",cui:"All",veg:0,r4:0,fast:0,q:"",rid:null,cart:{}};
 const $=s=>document.querySelector(s),app=$("#app");
-const fee=40;
+let fee=40;
+let R=JSON.parse(JSON.stringify(BASE_R));
 function key(r,i){return r+"-"+i}
 function items(){return Object.entries(S.cart).filter(([,q])=>q>0).map(([k,q])=>{const[r,i]=k.split("-").map(Number),R1=R.find(x=>x.id===r),d=R1.m[i];return{k,q,r:R1,n:d[0],p:d[1],v:d[2]}})}
 function count(){return items().reduce((a,b)=>a+b.q,0)}
@@ -201,7 +203,36 @@ $("#q").oninput=e=>{S.q=e.target.value;S.rid=null;draw()};
 document.addEventListener("keydown",e=>{if(e.key==="Escape")close()});
 const CT=[["Kolkata, West Bengal",22.57,88.36],["Delhi",28.61,77.21],["Mumbai, Maharashtra",19.08,72.88],["Bengaluru, Karnataka",12.97,77.59],["Chennai, Tamil Nadu",13.08,80.27],["Hyderabad, Telangana",17.39,78.49],["Dhaka, Bangladesh",23.81,90.41]];
 function geo(){const l=$("#lt");if(!navigator.geolocation){l.textContent="Location not supported";return}l.textContent="Finding you…";navigator.geolocation.getCurrentPosition(p=>{const a=p.coords.latitude,b=p.coords.longitude;let best=null,bd=1e9;CT.forEach(c=>{const d=(c[1]-a)**2+(c[2]-b)**2;if(d<bd){bd=d;best=c}});l.textContent=bd<4?best[0]:a.toFixed(3)+", "+b.toFixed(3)},()=>{l.textContent="Location off – tap to allow"},{timeout:10000})}
-$("#loc").onclick=geo;geo();
+$("#loc").onclick=geo;function applyCatalog(cat){
+ if(!cat||!Array.isArray(cat.restaurants))return;
+ R=cat.restaurants.filter(r=>r.open!==false).map(r=>({
+  ...r,
+  r:r.r||4.5,
+  pr:r.pr||"₹300 for two",
+  v:r.v??(r.m.every(d=>d[2])?1:0),
+  m:(r.m||[]).filter(d=>d[3]!==false)
+ })).filter(r=>r.m.length>0);
+ if(cat.upi)UPI=cat.upi;
+ if(typeof cat.baseFee==="number")fee=cat.baseFee;
+ const knownC=new Set(BASE_C.map(x=>x[0]));
+ const extraC=[];
+ R.forEach(r=>{if(r.c&&!knownC.has(r.c)){knownC.add(r.c);extraC.push([r.c,r.e||"🍽️"]);}});
+ C=[...BASE_C,...extraC];
+ draw();
+}
+function loadCatalog(){
+ try{
+  const raw=localStorage.getItem("momobazar_catalog_v1");
+  if(raw)applyCatalog(JSON.parse(raw));
+ }catch(e){}
+ try{
+  const fb=(FB_URL||localStorage.getItem("momobazar_fb_url")||"").replace(/\/+$/,"");
+  if(fb){fetch(fb+"/catalog.json").then(r=>r.ok?r.json():null).then(d=>{if(d)applyCatalog(d);}).catch(()=>{});}
+ }catch(e){}
+}
+window.addEventListener("storage",e=>{if(e.key==="momobazar_catalog_v1")loadCatalog();});
+geo();
+loadCatalog();
 draw();
 </script>
 </body>
