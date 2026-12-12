@@ -96,7 +96,7 @@ const S={pay:"cod",cui:"All",veg:0,r4:0,fast:0,q:"",rid:null,cart:{}};
 const $=s=>document.querySelector(s),app=$("#app");
 const fee=40;
 function key(r,i){return r+"-"+i}
-function items(){return Object.entries(S.cart).filter(([,q])=>q>0).map(([k,q])=>{const[r,i]=k.split("-").map(Number),R1=R.find(x=>x.id===r),d=R1.m[i];return{k,q,r:R1,n:d[0],p:d[1]}})}
+function items(){return Object.entries(S.cart).filter(([,q])=>q>0).map(([k,q])=>{const[r,i]=k.split("-").map(Number),R1=R.find(x=>x.id===r),d=R1.m[i];return{k,q,r:R1,n:d[0],p:d[1],v:d[2]}})}
 function count(){return items().reduce((a,b)=>a+b.q,0)}
 function sub(){return items().reduce((a,b)=>a+b.q*b.p,0)}
 function chg(k,d){S.cart[k]=Math.max(0,(S.cart[k]||0)+d);draw();if($("#panel").classList.contains("open"))cart()}
@@ -146,8 +146,39 @@ function pay(){
  const nm=PM.find(m=>m[0]===S.pay)[1].replace(/^\S+ /,"");
  $("#panel").innerHTML=`<div class="ok"><div class="big">📲</div><h2>Pay ₹${tot} with ${nm}</h2><a class="cta" style="display:block;text-decoration:none" href="${upiLink(S.pay,tot)}" target="_top" rel="noopener">Open ${nm}</a><p class="sub">Pay ₹${tot} in the app, then come back and tap below.</p><button class="cta" id="paid">I've completed the payment</button><a class="back" style="display:block" href="${upiLink(S.pay,tot).replace(/^[^?]+/,"upi://pay")}" target="_top" rel="noopener">App didn't open? Choose any UPI app</a></div>`;
 }
+const LIVE_ORDERS_KEY="momobazar_live_orders_v1";
+const FB_URL=""; // Optional: paste your Firebase RTDB URL e.g. https://your-app-default-rtdb.firebaseio.com
+function pushOrderToRider(u){
+ const it=items();if(!it.length)return null;
+ const s=sub(),tx=Math.round(s*.05),tot=s+fee+tx,r0=it[0].r;
+ const loc=$("#lt")?$("#lt").textContent:"Kolkata, West Bengal";
+ const ord={
+  id:"MB-"+Math.floor(1000+Math.random()*9000),
+  rid:r0.id,rName:r0.n,rEmoji:r0.e,rBg:r0.bg,rArea:loc,
+  custName:"Customer ("+loc.split(",")[0]+")",custPhone:"+91 98300 00000",custAddr:loc,
+  items:it.map(i=>({name:i.n,price:i.p,veg:i.v,qty:i.q})),
+  sub:s,fee:fee,tax:tx,total:tot,payMode:S.pay,utr:u||"",
+  kmPickup:1.0,kmDrop:2.5,bonus:15,riderPay:fee+15,
+  otp:String(Math.floor(1000+Math.random()*9000)),
+  pickupCode:String(Math.floor(100+Math.random()*900)),
+  stage:0,status:"new",
+  time:new Date().toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"}),
+  createdAt:Date.now()
+ };
+ try{
+  const list=JSON.parse(localStorage.getItem(LIVE_ORDERS_KEY)||"[]");
+  list.unshift(ord);
+  localStorage.setItem(LIVE_ORDERS_KEY,JSON.stringify(list.slice(0,50)));
+ }catch(e){}
+ try{
+  const fb=(FB_URL||localStorage.getItem("momobazar_fb_url")||"").replace(/\/+$/,"");
+  if(fb){fetch(fb+"/orders/"+ord.id+".json",{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify(ord)}).catch(()=>{});}
+ }catch(e){}
+ return ord;
+}
 function placed(u){
- const tot=sub()+fee+Math.round(sub()*.05);S.cart={};S.rid=null;close();
+ const ord=pushOrderToRider(u);
+ const tot=ord?ord.total:(sub()+fee+Math.round(sub()*.05));S.cart={};S.rid=null;close();
  app.innerHTML=`<div class="ok"><div class="big">🎉</div><h1>Order received</h1><p class="sub">${S.pay==="cod"?`Pay ₹${tot} in cash on delivery.`:`Payment ₹${tot} · Transaction ID ${u}. The shop confirms your payment before preparing your order.`} Estimated delivery: about 30 minutes.</p><button class="cta" style="max-width:280px" id="hm">Order more</button></div>`;
  $("#cc").textContent=0;$("#bar").style.display="none";document.body.style.paddingBottom=0;window.scrollTo(0,0);
 }
