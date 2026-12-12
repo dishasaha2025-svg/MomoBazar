@@ -20,7 +20,9 @@ jobs:
           mkdir www
           cp index.html www/index.html
           sed -i 's#/Android/i.test(navigator.userAgent)#false#' www/index.html
-          npx cap add android
+          npx cap add android          
+          npx --yes @capacitor/assets generate --android
+
           sed -i 's#<application#<uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/><uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/><application#' android/app/src/main/AndroidManifest.xml
           cd android
           chmod +x gradlew
