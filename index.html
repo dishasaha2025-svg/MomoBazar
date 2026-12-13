@@ -149,7 +149,7 @@ function pay(){
  $("#panel").innerHTML=`<div class="ok"><div class="big">📲</div><h2>Pay ₹${tot} with ${nm}</h2><a class="cta" style="display:block;text-decoration:none" href="${upiLink(S.pay,tot)}" target="_top" rel="noopener">Open ${nm}</a><p class="sub">Pay ₹${tot} in the app, then come back and tap below.</p><button class="cta" id="paid">I've completed the payment</button><a class="back" style="display:block" href="${upiLink(S.pay,tot).replace(/^[^?]+/,"upi://pay")}" target="_top" rel="noopener">App didn't open? Choose any UPI app</a></div>`;
 }
 const LIVE_ORDERS_KEY="momobazar_live_orders_v1";
-const FB_URL=""; // Optional: paste your Firebase RTDB URL e.g. https://your-app-default-rtdb.firebaseio.com
+const FB_URL="https://momobazar-9f848-default-rtdb.asia-southeast1.firebasedatabase.app";
 function pushOrderToRider(u){
  const it=items();if(!it.length)return null;
  const s=sub(),tx=Math.round(s*.05),tot=s+fee+tx,r0=it[0].r;
@@ -204,14 +204,18 @@ document.addEventListener("keydown",e=>{if(e.key==="Escape")close()});
 const CT=[["Kolkata, West Bengal",22.57,88.36],["Delhi",28.61,77.21],["Mumbai, Maharashtra",19.08,72.88],["Bengaluru, Karnataka",12.97,77.59],["Chennai, Tamil Nadu",13.08,80.27],["Hyderabad, Telangana",17.39,78.49],["Dhaka, Bangladesh",23.81,90.41]];
 function geo(){const l=$("#lt");if(!navigator.geolocation){l.textContent="Location not supported";return}l.textContent="Finding you…";navigator.geolocation.getCurrentPosition(p=>{const a=p.coords.latitude,b=p.coords.longitude;let best=null,bd=1e9;CT.forEach(c=>{const d=(c[1]-a)**2+(c[2]-b)**2;if(d<bd){bd=d;best=c}});l.textContent=bd<4?best[0]:a.toFixed(3)+", "+b.toFixed(3)},()=>{l.textContent="Location off – tap to allow"},{timeout:10000})}
 $("#loc").onclick=geo;function applyCatalog(cat){
- if(!cat||!Array.isArray(cat.restaurants))return;
- R=cat.restaurants.filter(r=>r.open!==false).map(r=>({
-  ...r,
-  r:r.r||4.5,
-  pr:r.pr||"₹300 for two",
-  v:r.v??(r.m.every(d=>d[2])?1:0),
-  m:(r.m||[]).filter(d=>d[3]!==false)
- })).filter(r=>r.m.length>0);
+ const rawR=cat&&(Array.isArray(cat.restaurants)?cat.restaurants:Object.values(cat.restaurants||{}));
+ if(!rawR||!rawR.length)return;
+ R=rawR.filter(r=>r&&r.open!==false).map(r=>{
+  const mList=Array.isArray(r.m)?r.m:Object.values(r.m||{});
+  return{
+   ...r,
+   r:r.r||4.5,
+   pr:r.pr||"₹300 for two",
+   v:r.v??(mList.every(d=>d[2])?1:0),
+   m:mList.filter(d=>d&&d[3]!==false)
+  };
+ }).filter(r=>r.m.length>0);
  if(cat.upi)UPI=cat.upi;
  if(typeof cat.baseFee==="number")fee=cat.baseFee;
  const knownC=new Set(BASE_C.map(x=>x[0]));
