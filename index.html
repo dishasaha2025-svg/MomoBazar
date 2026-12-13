@@ -135,7 +135,7 @@ function cart(){
  p.innerHTML=`<div class="row"><h2 style="margin:0">Your cart</h2><button class="back" id="x" style="padding:0">Close ✕</button></div>
  ${it.length?`<div class="meta">From ${[...new Set(it.map(i=>i.r.n))].join(", ")}</div>`+it.map(i=>`<div class="line"><span>${i.n}</span><div class="qty"><button data-m="${i.k}" aria-label="Remove one">−</button>${i.q}<button data-p="${i.k}" aria-label="Add one">+</button></div><b>₹${i.q*i.p}</b></div>`).join("")+
  `<div class="tot"><span>Item total</span><span>₹${s}</span></div><div class="tot"><span>Delivery fee</span><span>₹${fee}</span></div><div class="tot"><span>Taxes (5%)</span><span>₹${tax}</span></div><div class="tot g"><span>To pay</span><span>₹${tot}</span></div>
- <h2 style="font-size:16px;margin:16px 0 6px">Pay with</h2><div class="filters">${PM.map(m=>`<button class="f ${S.pay===m[0]?"on":""}" data-pay="${m[0]}">${m[1]}</button>`).join("")}</div>${S.pay==="cod"?`<button class="cta" id="po">Place order · ₹${tot}</button>`:`<a class="cta" style="display:block;text-align:center;text-decoration:none" href="${payHref(tot)}" onclick="setTimeout(waitPay,700)">Pay with ${nmOf()} · ₹${tot}</a>`}`:`<div class="empty">Your cart is empty. Add dishes from a restaurant menu.</div>`}`;
+ ${(()=>{const ci=getCust(),loc=$("#lt")?$("#lt").textContent:"",defA=ci.a||(!/Finding|Location/i.test(loc)?loc:"");return `<h2 style="font-size:16px;margin:16px 0 6px">Delivery details</h2><div style="display:grid;gap:8px"><input id="cn" placeholder="Your name" value="${(ci.n||"").replace(/"/g,"&quot;")}" oninput="saveCust({...getCust(),n:this.value})" style="width:100%;padding:10px;border:1px solid var(--bd);border-radius:10px;background:var(--surf);color:inherit;font:inherit"><input id="cp" type="tel" inputmode="tel" maxlength="15" placeholder="Phone number (10 digits)" value="${(ci.p||"").replace(/"/g,"&quot;")}" oninput="saveCust({...getCust(),p:this.value})" style="width:100%;padding:10px;border:1px solid var(--bd);border-radius:10px;background:var(--surf);color:inherit;font:inherit"><input id="ca" placeholder="Full delivery address" value="${defA.replace(/"/g,"&quot;")}" oninput="saveCust({...getCust(),a:this.value})" style="width:100%;padding:10px;border:1px solid var(--bd);border-radius:10px;background:var(--surf);color:inherit;font:inherit"></div><p class="sub" id="cde" style="color:var(--br);margin:6px 0 0"></p>`})()}<h2 style="font-size:16px;margin:16px 0 6px">Pay with</h2><div class="filters">${PM.map(m=>`<button class="f ${S.pay===m[0]?"on":""}" data-pay="${m[0]}">${m[1]}</button>`).join("")}</div>${S.pay==="cod"?`<button class="cta" id="po">Place order · ₹${tot}</button>`:`<a class="cta" style="display:block;text-align:center;text-decoration:none" href="${payHref(tot)}" onclick="if(!checkCust())return false;setTimeout(waitPay,700)">Pay with ${nmOf()} · ₹${tot}</a>`}`:`<div class="empty">Your cart is empty. Add dishes from a restaurant menu.</div>`}`;
 }
 function close(){$("#panel").classList.remove("open");$("#shade").style.display="none"}
 function upiLink(a,amt){const q="pa="+UPI+"&pn=MomoBazar&am="+amt+"&cu=INR&tn=MomoBazar%20order";return{phonepe:"phonepe://pay?"+q,gpay:"tez://upi/pay?"+q,paytm:"paytmmp://pay?"+q}[a]}
@@ -150,14 +150,27 @@ function pay(){
 }
 const LIVE_ORDERS_KEY="momobazar_live_orders_v1";
 const FB_URL="https://momobazar-9f848-default-rtdb.asia-southeast1.firebasedatabase.app";
+const CUST_KEY="momobazar_cust_v1";
+function getCust(){try{return JSON.parse(localStorage.getItem(CUST_KEY)||"{}")}catch(e){return{}}}
+function saveCust(c){try{localStorage.setItem(CUST_KEY,JSON.stringify(c))}catch(e){}}
+function checkCust(){
+ const n=($("#cn")?.value||"").trim(),p=($("#cp")?.value||"").replace(/\D/g,""),a=($("#ca")?.value||"").trim();
+ const err=$("#cde");
+ if(!n){if(err)err.textContent="Please enter your name.";$("#cn")?.focus();return false}
+ if(p.length<10){if(err)err.textContent="Please enter a valid 10-digit phone number.";$("#cp")?.focus();return false}
+ if(!a){if(err)err.textContent="Please enter your delivery address.";$("#ca")?.focus();return false}
+ saveCust({n,p:($("#cp")?.value||"").trim(),a});
+ if(err)err.textContent="";
+ return true;
+}
 function pushOrderToRider(u){
  const it=items();if(!it.length)return null;
  const s=sub(),tx=Math.round(s*.05),tot=s+fee+tx,r0=it[0].r;
  const loc=$("#lt")?$("#lt").textContent:"Kolkata, West Bengal";
  const ord={
   id:"MB-"+Math.floor(1000+Math.random()*9000),
-  rid:r0.id,rName:r0.n,rEmoji:r0.e,rBg:r0.bg,rArea:loc,
-  custName:"Customer ("+loc.split(",")[0]+")",custPhone:"+91 98300 00000",custAddr:loc,
+  rid:r0.id,rName:r0.n,rEmoji:r0.e,rBg:r0.bg,rArea:(!/Finding|Location/i.test(loc)?loc:(getCust().a||"")),
+  custName:(getCust().n||"Customer"),custPhone:(getCust().p||""),custAddr:(getCust().a||loc),
   items:it.map(i=>({name:i.n,price:i.p,veg:i.v,qty:i.q})),
   sub:s,fee:fee,tax:tx,total:tot,payMode:S.pay,utr:u||"",
   kmPickup:1.0,kmDrop:2.5,bonus:15,riderPay:fee+15,
@@ -194,7 +207,7 @@ document.addEventListener("click",e=>{
  else if(t.id==="bk"||t.id==="home"||t.id==="hm"){S.rid=null;S.q="";$("#q").value="";draw()}
  else if(t.id==="cb"||t.id==="bb")cart();
  else if(t.id==="x")close();
- else if(t.id==="po")pay();
+ else if(t.id==="po"){if(!checkCust())return;pay()}
  else if(t.id==="paid"){const u=($("#utr").value||"").trim();if(!/^\d{12}$/.test(u)){$("#utre").textContent="Enter the 12-digit transaction ID from "+nmOf()+" to send your order.";return}placed(u)}
  else if(t.dataset.pay){S.pay=t.dataset.pay;cart()}
 });
